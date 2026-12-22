@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Happy Birthday</title>
+<meta name="claude:search" content="Animated birthday page with glowing pink roses drawn by math on a black background. Stems grow, petals bloom, sparks drift and a birthday greeting is written. Tap to start it with a music box birthday tune.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:pointer}
+h1{position:fixed;left:0;right:0;bottom:0;margin:0;padding:0 18px calc(5vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(22px,min(6.6vw,4.2vh),44px)/1.3 'Great Vibes',cursive;color:#ffe3da;text-shadow:0 0 8px #ff7fa0,0 0 26px #d23a6c;pointer-events:none}
+h1 span{opacity:0;transition:opacity .5s}
+h1 span.on{opacity:1}
+#hint{position:fixed;left:0;right:0;top:42%;margin:0;text-align:center;font:400 34px 'Great Vibes',cursive;color:#ffe3da;text-shadow:0 0 14px #ff5f90;pointer-events:none}
+#hint[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Glowing roses blooming"></canvas>
+<p id="hint">Tap to open your gift</p>
+<h1 id="t" aria-label="Happy Birthday, most beautiful girl in the world. You will always be my little girl, no matter how much you grow."></h1>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),t=document.getElementById('t');
+'Happy Birthday,|most beautiful girl in the world.|You will always be my little girl,|no matter how much you grow.'.split('|').forEach(line=>{
+  const d=document.createElement('div');
+  [...line].forEach(ch=>{const s=document.createElement('span');s.textContent=ch;d.append(s)});
+  t.append(d);
+});
+const letters=[...t.querySelectorAll('span')];
+let W,H,S,start=null,ac,out;
+/* music box: Happy Birthday melody, [midi note, beats] */
+const song=[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2],[67,.75],[67,.25],[79,1],[76,1],[72,1],[71,1],[69,2],[77,.75],[77,.25],[76,1],[72,1],[74,1],[72,3]];
+let timer;
+function play(){
+  if(out)out.disconnect();out=ac.createGain();out.gain.value=.22;out.connect(ac.destination);clearTimeout(timer);
+  let at=ac.currentTime+.3;
+  song.forEach(([m,b])=>{
+    const f=440*2**((m-69)/12);
+    [[1,1],[2,.3],[3,.1],[.5,.25]].forEach(([h,v])=>{
+      const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*h;
+      g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(v,at+.01);g.gain.exponentialRampToValueAtTime(.001,at+1.8);
+      o.connect(g);g.connect(out);o.start(at);o.stop(at+1.9);
+    });
+    at+=b*.55;
+  });
+  timer=setTimeout(play,(at-ac.currentTime+2)*1000);
+}
+function size(){const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0);S=Math.min(W/400,H*.7/630)}
+addEventListener('resize',size);size();
+c.onclick=()=>{
+  start=performance.now();letters.forEach(l=>l.classList.remove('on'));
+  document.getElementById('hint').hidden=true;
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();play()}catch(e){}
+};
+const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)};
+const rnd=i=>{const n=Math.sin(i*127.1)*43758.5453;return n-Math.floor(n)};
+/* x, y, radius, tilt, bloom start */
+const roses=[[38,-150,92,-.1,2.3],[-78,-20,88,-.35,2.3],[55,75,104,.18,2.3]];
+/* stems and leaves are woven from fine threads that grow and weave into shape */
+function spark(a,b,r){x.fillStyle='rgba(245,255,215,.95)';x.beginPath();x.arc(a,b,r,0,6.3);x.fill()}
+function thread(pt,p,color,w){
+  if(p<=0)return;
+  let q;x.beginPath();
+  for(let i=0;i<=36;i++){q=pt(Math.min(i/36,p));x.lineTo(...q)}
+  x.strokeStyle=color;x.lineWidth=w;x.stroke();
+  if(p<1)spark(q[0],q[1],1.4);
+}
+function stem(x1,y1,x2,y2,x3,y3,p,w){
+  const now=performance.now()/1000;
+  x.save();x.globalCompositeOperation='lighter';
+  for(let k=0;k<30;k++){
+    const ph=rnd(k+w*9)*6.3,side=Math.sin(ph+k);
+    const at=u=>{
+      const v=1-u,sw=Math.sin(u*(7+k%5*2)+ph+now*.8)*w*(.9-.45*u)+side*w*.35+Math.sin(u*3.14)*side*2;
+      return[v*v*x1+2*u*v*x2+u*u*x3+sw,v*v*y1+2*u*v*y2+u*u*y3];
+    };
+    /* one unbroken line: it starts as a root and carries on up as the stem */
+    const [ex,ey]=at(0),sx=x1+(rnd(k+w*31)-.5)*180,sy=340+rnd(k+w*17)*45;
+    thread(t=>{
+      if(t>=.28)return at((t-.28)/.72);
+      const q=t/.28,bend=Math.sin(q*9+k+now*.8)*7*(1-q);
+      return[sx+(ex-sx)*ease(q)+bend,sy+(ey-sy)*q+bend*.8];
+    },clamp(p*1.35-rnd(k)*.35),side<0?'rgba(170,215,130,.42)':'rgba(75,130,80,.5)',.65);
+  }
+  x.restore();
+}
+function leaf(a,b,ang,len,p){
+  if(p<=0)return;
+  const now=performance.now()/1000;
+  x.save();x.translate(a,b);x.rotate(ang+Math.sin(now+len)*.04);x.globalCompositeOperation='lighter';
+  for(let k=0;k<34;k++){
+    const s=k/16.5-1;
+    thread(u=>[u*len,
+      s*Math.sin(Math.PI*u**.8)*len*.26-Math.sin(u*3.14)*len*.09+u*u*u*len*.14+Math.sin(u*14+k+now*1.2)*1.6
+    ],clamp(p*1.5-Math.abs(s)*.5),s<0?'rgba(185,225,140,.38)':'rgba(80,145,90,.46)',.65);
+  }
+  /* side veins and a fine mist around the leaf */
+  for(let u=.15;u<.8;u+=.11)for(const d of[-1,1])
+    thread(t=>[(u+t*.16)*len,-Math.sin(u*3.14)*len*.09+d*t*Math.sin(3.14*u)*len*.23],clamp(p*3-1.5-u),'rgba(215,240,175,.35)',.6);
+  for(let i=0;i<40;i++){
+    const u=rnd(i+len),s=rnd(i*3+1)*2-1,tw=.5+.5*Math.sin(now*3+i);
+    x.globalAlpha=p*tw;
+    spark(u*len+Math.sin(now+i)*4,s*Math.sin(3.14*u)*len*.36,.4+rnd(i+7)*.8);
+  }
+  x.restore();
+}
+/* each petal: a cupped, ruffled surface edge computed from angle and layer */
+function rose([cx,cy,R,tilt,t0],time,n){
+  const age=time-t0;if(age<0)return;
+  x.save();x.translate(cx,cy+Math.sin(time*.9+n)*3);x.rotate(tilt+Math.sin(time*.7+n*2)*.02);
+
+  const g=x.createRadialGradient(0,0,0,0,0,R*1.5);
+  g.addColorStop(0,`rgba(255,90,130,${.28*ease(age/3)})`);g.addColorStop(1,'rgba(255,60,110,0)');
+  x.fillStyle=g;x.fillRect(-R*1.5,-R*1.5,R*3,R*3);
+  const A=.98,ca=Math.cos(A),sa=Math.sin(A),petals=[];
+  [[6,1,1.45],[6,.93,1.2],[5,.84,.96],[5,.72,.74],[4,.6,.54],[4,.48,.36],[3,.36,.2]].forEach(([count,len,phi],L)=>{
+    const open=ease((age-.8)/3.2);
+    for(let k=0;k<count;k++){
+      const id=n*100+L*10+k,az=k/count*6.283+L*2.4+rnd(id)*.5+(1-open)*1.8+time*.04;
+      const ph=.12+(phi-.12)*open,l=R*len*(.55+.45*open),half=3.6/count+.12;
+      const P=(u,v)=>{
+        const rad=l*Math.sin(ph)*Math.pow(u,.7)+(L<3?l*.12*u**6*open:0);
+        const h=l*Math.cos(ph)*u**1.3+l*.22*Math.sin(u*1.57)-(L<3?l*.2*u**7*open:0)+l*.07*v*v*u;
+        const q=az+v*half*Math.sin(.35+u*1.5),X=rad*Math.cos(q),Z=rad*Math.sin(q);
+        return [X,Z*sa-h*ca+R*.22,h*sa+Z*ca];
+      };
+      const top=v=>1-.2*v**4+Math.sin(v*9+id)*.03+Math.sin(v*21+id*3+time*1.4)*.012-.06*Math.exp(-v*v*30);
+      petals.push({P,top,L,open,id,az,d:P(.6,0)[2]});
+    }
+  });
+  petals.sort((p,q)=>p.d-q.d).forEach(({P,top,L,open,az,id})=>{
+    const edge=[];for(let i=0;i<=20;i++){const v=i/10-1;edge.push(P(top(v),v))}
+    const path=()=>{x.beginPath();x.moveTo(...P(0,0));
+      for(let i=1;i<8;i++)x.lineTo(...P(i/8*top(-1),-1));
+      edge.forEach(e=>x.lineTo(e[0],e[1]));
+      for(let i=7;i>0;i--)x.lineTo(...P(i/8*top(1),1));x.closePath()};
+    const o=P(0,0),e=P(.98,0),light=Math.max(0,-Math.sin(az))*14;
+    const f=x.createLinearGradient(o[0],o[1],e[0],e[1]+.1);
+    f.addColorStop(0,`rgb(${92+L*12},${12+L*5},${42+L*6})`);
+    f.addColorStop(.55,`rgb(${196+L*8+light},${58+L*9+light},${104+L*6+light})`);
+    f.addColorStop(1,`rgb(255,${160+L*8+light},${168+L*6+light})`);
+    /* the stem's own threads carry on from its tip and trace this petal */
+    const fill=ease((age-1.3)/2.2),w=clamp(age/2.2-rnd(id)*.2);
+    if(fill<1){
+      const s=edge[0];
+      x.save();x.globalCompositeOperation='lighter';x.globalAlpha=1-fill;
+      thread(u=>{
+        if(u<.35){const t=u/.35,bend=Math.sin(t*3.14)*(rnd(id+1)-.5)*R*.7;return[s[0]*t+bend,s[1]*t-bend*.4]}
+        const i=(u-.35)/.65*20,j=Math.min(19,i|0),m=i-j;
+        return[edge[j][0]+(edge[j+1][0]-edge[j][0])*m,edge[j][1]+(edge[j+1][1]-edge[j][1])*m];
+      },w,age<.7?'rgba(190,230,140,.8)':'rgba(255,170,190,.75)',.8);
+      for(let j=0;j<=20*w;j+=4)spark(edge[j][0]+Math.sin(time*3+j+id)*3,edge[j][1]+Math.cos(time*2+j)*3,.7);
+      x.restore();
+    }
+    if(!fill)return;
+    path();x.globalAlpha=fill*.94;x.fillStyle=f;x.fill();
+    x.beginPath();edge.forEach(p=>x.lineTo(p[0],p[1]));
+    x.strokeStyle='rgba(255,110,160,.2)';x.lineWidth=5;x.stroke();
+    x.strokeStyle='rgba(255,228,224,.8)';x.lineWidth=.8;x.stroke();
+    x.strokeStyle='rgba(255,215,210,.17)';x.lineWidth=.6;x.beginPath();
+    for(let j=-3;j<=3;j++){x.moveTo(...P(.12,0));x.quadraticCurveTo(...P(.55,j*.17).slice(0,2),...P(.88,j*.26).slice(0,2))}
+    x.stroke();
+  });
+  x.globalAlpha=1;
+  /* drifting light threads */
+  x.globalCompositeOperation='lighter';x.globalAlpha=ease((age-2)/2);x.lineWidth=.7;
+  for(let k=0;k<14;k++){
+    x.beginPath();
+    for(let i=0;i<=30;i++){
+      const u=i/30,a=k*.9+u*2.6+time*.12*(k%2?1:-1);
+      const r=R*(.75+.35*rnd(k+n*20)+.13*Math.sin(u*9+time+k));
+      x.lineTo(Math.cos(a)*r+Math.cos(u*13+k)*7,Math.sin(a)*r*.78+Math.sin(u*11+time+k)*7);
+    }
+    x.strokeStyle=`rgba(255,185,200,${.12+.1*Math.sin(time+k)})`;x.stroke();
+  }
+  x.restore();
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* soft, out-of-focus depth: mist, distant roses and bokeh drifting toward the viewer */
+function blob(a,b,r,rgb,al,hard){
+  const g=x.createRadialGradient(a,b,0,a,b,r);
+  g.addColorStop(0,`rgba(${rgb},${al})`);g.addColorStop(hard||.3,`rgba(${rgb},${al*.7})`);g.addColorStop(1,`rgba(${rgb},0)`);
+  x.fillStyle=g;x.fillRect(a-r,b-r,r*2,r*2);
+}
+function backdrop(T){
+  const M=Math.max(W,H),sway=Math.sin(T*.15);
+  blob(W*(.2+sway*.05),H*.25,M*.55,'110,30,95',.3);
+  blob(W*(.85-sway*.05),H*.6,M*.5,'140,25,60',.28);
+  blob(W*.5,H*.42,M*.4,'90,20,55',.3);
+  /* far blurred blossoms */
+  [[.1,.14,46],[.9,.2,60],[.07,.62,58],[.93,.74,44],[.74,.06,30]].forEach(([u,v,r],i)=>{
+    const cx=u*W+sway*(8+i*3),cy=v*H+Math.sin(T*.4+i)*6;
+    for(let k=0;k<6;k++){const a=k*1.047+i+T*.03;blob(cx+Math.cos(a)*r*.45,cy+Math.sin(a)*r*.38,r*.75,'190,60,105',.13,.55)}
+    blob(cx,cy,r*.6,'255,150,160',.14);
+  });
+  /* bokeh with perspective */
+  for(let i=0;i<46;i++){
+    const z=1-(rnd(i+50)+T*.018)%1,k=1/(.25+z);
+    const a=W/2+((rnd(i+60)-.5)*W*.8+sway*18)*k,b=H/2+(rnd(i+70)-.5)*H*.8*k;
+    blob(a,b,3+k*6,i%3?'255,140,175':'255,210,170',.3*Math.sin((1-z)*3.14),.65);
+  }
+}
+function draw(now){
+  const raw=start===null?0:still?30:(now-start)/1000,time=raw-1.6;
+  x.fillStyle='#000';x.fillRect(0,0,W,H);
+  backdrop(time||performance.now()/1000);
+  x.save();x.translate(W/2,H*.03+245*S);x.scale(S,S);
+  const g=ease(raw/5);
+  stem(-35,300,-5,80,38,-150,g,7);stem(-30,300,-50,120,-78,-20,g,6);stem(-22,300,0,170,55,75,g,7);
+  leaf(-25,210,-2.6,95,ease((time-1.5)/3));leaf(-12,195,-.45,100,ease((time-2)/3));leaf(-26,150,-2.2,70,ease((time-2.3)/3));
+  roses.forEach((r,n)=>rose(r,time,n));
+  x.globalCompositeOperation='lighter';
+  for(let i=0;i<90;i++){
+    const life=(time*.12+rnd(i))%1,a=ease((time-4)/2)*Math.sin(life*3.14);
+    x.fillStyle=`rgba(255,${180+rnd(i+3)*60|0},200,${a*.8})`;
+    x.beginPath();x.arc((rnd(i+1)-.5)*380+Math.sin(time+i)*8,(rnd(i+2)-.6)*440-life*50,.6+rnd(i+4)*1.4,0,6.3);x.fill();
+  }
+  /* butterflies woven from the same threads and sparks */
+  for(let i=0;i<4;i++){
+    const born=3.8+i*.5,p=clamp((time-born)/1.8);
+    if(!p)continue;
+    const [hx,hy]=roses[i%3];
+    /* leaves the rose's heart, then drifts into its own orbit */
+    const at=T=>{
+      const e=ease((T-born)/4.5),o=T*(.22+i*.04)+i*1.7;
+      return[hx+(Math.cos(o)*(135+i*10)-hx)*e+Math.sin(e*9+i)*30*(1-e),
+        hy+(Math.sin(o*1.7)*130-60-hy)*e-Math.sin(e*3.14)*50];
+    };
+    const q=time*(.22+i*.04)+i*1.7,[bx,by]=at(time);
+    /* burst of light at birth and a shimmering trail */
+    const burst=clamp((time-born)/1.4);
+    for(let j=0;j<26;j++){
+      if(burst<1){const a=j*.242,r=burst*(30+rnd(j)*30);x.globalAlpha=1-burst;spark(hx+Math.cos(a)*r,hy+Math.sin(a)*r,1.3)}
+      const T=time-j*.075;if(T<born)continue;
+      const [tx,ty]=at(T);x.globalAlpha=(1-j/26)*.85;
+      spark(tx+Math.sin(j*2.3+time*4)*j*.3,ty+Math.cos(j*1.7+time*3)*j*.3+j*.5,1.6*(1-j/30));
+    }
+    x.globalAlpha=1;
+    x.save();x.translate(bx,by);x.rotate(Math.sin(q)*.4);
+    const size=.18+.5*ease((time-born)/3);x.scale(size,size);
+    const halo=x.createRadialGradient(0,0,0,0,0,60);
+    halo.addColorStop(0,'rgba(255,170,205,.35)');halo.addColorStop(1,'rgba(255,120,190,0)');
+    x.fillStyle=halo;x.fillRect(-60,-60,120,120);
+    const flap=.3+.7*Math.abs(Math.sin(time*4+i));
+    for(const m of[-1,1]){
+      x.save();x.scale(m*flap*1.15,1.15);
+      /* real wing outlines: pointed forewing, rounded hindwing with a small tail */
+      for(const [a,b,c,d,e,f] of[[8,-38,50,-46,42,-22],[36,6,20,42,13,40]]){
+        const top=b<0,end=top?[2,2]:[1,3],mid=top?[34,-2]:[11,26];
+        const curve=(u,s)=>{
+          const bz=(p0,p1,p2,p3,t)=>(1-t)**3*p0+3*(1-t)**2*t*p1+3*(1-t)*t*t*p2+t**3*p3;
+          return u<.5?[s*bz(1,a,c,e,u*2),s*bz(top?-3:2,b,d,f,u*2)]
+            :[s*bz(e,mid[0],12,end[0],u*2-1),s*bz(f,mid[1],top?0:25,end[1],u*2-1)];
+        };
+        const g=x.createRadialGradient(0,0,2,0,0,46);
+        g.addColorStop(0,'rgba(255,245,215,.85)');g.addColorStop(.4,'rgba(255,120,165,.6)');g.addColorStop(1,'rgba(150,80,220,.35)');
+        x.beginPath();for(let j=0;j<=40;j++)x.lineTo(...curve(j/40,1));
+        x.globalAlpha=ease(p*2-1);x.fillStyle=g;x.fill();x.globalAlpha=1;
+        for(const s of[1,.93,.7])thread(u=>curve(u,s),p,s===1?'rgba(255,235,225,.95)':'rgba(255,190,210,.45)',s===1?1.2:.6);
+        for(let k=1;k<7;k++)thread(u=>{const t=curve(k/8,.9);return[t[0]*u,t[1]*u-Math.sin(u*3.14)*3]},p,'rgba(255,240,220,.5)',.6);
+        for(let k=2;k<8;k++){const t=curve(k/9,.84);x.globalAlpha=p;spark(t[0],t[1],1.1)}
+        x.globalAlpha=1;
+      }
+      x.restore();
+    }
+    thread(u=>[0,-9+u*22],p,'rgba(255,225,200,.9)',2);
+    for(const m of[-1,1])thread(u=>[m*u*u*10,-9-u*14],p,'rgba(255,225,200,.7)',.7);
+    for(let j=0;j<34;j++){
+      const life=(time*.5+rnd(j+i*40))%1;
+      x.globalAlpha=p*(1-life);
+      spark((rnd(j+1)-.5)*70*flap-Math.sin(q)*life*30,(rnd(j+2)-.5)*48+life*28,.5+rnd(j+3));
+    }
+    x.restore();
+  }
+  x.restore();
+  const shown=Math.floor((time-6)*13);
+  letters.forEach((l,i)=>{if(i<shown)l.classList.add('on')});
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
